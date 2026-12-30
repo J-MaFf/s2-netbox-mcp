@@ -18,6 +18,10 @@ NEXTKEY as the next call's STARTFROMKEY until the controller returns no
 further NEXTKEY. Stopping after one page silently truncates the result
 rather than erroring.
 
+get_event_history is different: when more than 1,000 events match, the
+controller fails instead of paging, and gives no reason. Give it a shorter
+date range or an EVENTNAME.
+
 There is no singular get_portal tool -- only the plural, paginated
 get_portals exists, and it returns every portal with no name or location
 filter. To find a specific door by name or location, use find_portals

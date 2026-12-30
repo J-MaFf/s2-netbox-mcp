@@ -421,7 +421,7 @@ To install it, see [Install the workflow skill](#install-the-workflow-skill-opti
 | `get_readers`                | `GetReaders`             | — (optional `STARTFROMKEY`; no portal-id filter) |
 | `get_outputs`                | `GetOutputs`             | — (optional `STARTFROMKEY`)   |
 | `find_portals`               | `GetPortals` + `GetReaders` (composite) | `query` (search terms) |
-| `get_event_history`          | `GetEventHistory`        | — (optional `EVENTNAME`/`STARTDTTM`/`ENDDTTM`/`NEXTKEY`) |
+| `get_event_history`          | `GetEventHistory`        | — (optional `EVENTNAME`/`STARTDTTM`/`ENDDTTM`/`NEXTKEY`). The controller fails when more than 1,000 events match, so give a date range. |
 | `list_events`                | `ListEvents`             | — (optional `RESOLVEPARTITIONNAMES`, default `true`) |
 | `get_access_history`         | `GetAccessHistory`       | — (optional `STARTLOGID`/`AFTERLOGID`/`ORDER`/`MAXRECORDS`/`ENCODEDNUM`/`HOTSTAMP`/`CARDFORMAT`/`RESOLVENAMES`/`RESOLVEDESCRIPTIONS`) |
 | `get_reader_access_history`  | `GetAccessHistory` + `GetPerson` + `GetReaders` (composite) | `READERKEY` (optional `SCANWINDOW`/`MAXMATCHES`/`RESOLVEDESCRIPTIONS`) |

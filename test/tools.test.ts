@@ -1474,9 +1474,35 @@ describe('registerEventsTools', () => {
     expect(calls).toEqual([
       {
         command: NBAPI_COMMANDS.GET_EVENT_HISTORY,
-        params: { STARTDTTM: '2026-09-01T00:00:00', ENDDTTM: '2026-09-14T00:00:00' },
+        params: { STARTDTTM: '2026-09-01 00:00:00', ENDDTTM: '2026-09-14 00:00:00' },
       },
     ]);
+  });
+
+  it('get_event_history expands dates to the format the controller accepts and rejects invalid ones', async () => {
+    const server = new FakeServer();
+    const { client, calls } = fakeClient();
+    registerEventsTools(server as unknown as McpServer, client, WRITES_OFF);
+    const reg = byName(server, 'get_event_history');
+
+    await reg.handler({ STARTDTTM: '2030-01-01', ENDDTTM: '2030-01-02' });
+    expect(calls[0].params).toEqual({ STARTDTTM: '2030-01-01 00:00:00', ENDDTTM: '2030-01-02 23:59:59' });
+
+    expect((await reg.handler({ STARTDTTM: '2030-02-31' })).isError).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('get_event_history explains a FAIL with no detail, and passes any other failure through', async () => {
+    const failing = async (errmsg: string | undefined) => {
+      const server = new FakeServer();
+      const client = { call: async () => Promise.reject(new NbapiFailError(errmsg, 'GetEventHistory')) };
+      registerEventsTools(server as unknown as McpServer, client as unknown as NetboxClient, WRITES_OFF);
+      return byName(server, 'get_event_history').handler({});
+    };
+    const bare = await failing(undefined);
+    expect(bare.isError).toBe(true);
+    expect(bare.content[0].text).toMatch(/more than 1,000 events/);
+    expect((await failing('some reason')).content[0].text).toBe('NetBox NBAPI command failed: some reason');
   });
 
   describe('list_events (spec: list-events-resolve-partition-names)', () => {
