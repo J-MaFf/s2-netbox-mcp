@@ -31,15 +31,15 @@ import { registerDailyUnlockWindowTools } from './tools/dailyUnlockWindow.js';
  * transport and handles graceful shutdown (Logout on SIGINT/SIGTERM).
  *
  * Registration is gated per R1/R2: with NETBOX_ENABLE_WRITES unset/falsy,
- * only the read-only tool surface is registered — 51 tools (the 50-tool
+ * only the read-only tool surface is registered — 52 tools (the 50-tool
  * read-only surface from specs/archive/nbapi-v2-full-conformance.md plus the
- * always-registered `get_guide` added by specs/archive/agent-guidance.md). With
+ * always-registered `get_guide` and `search_access_history`). With
  * NETBOX_ENABLE_WRITES truthy the non-destructive write tools (including the
  * five composites `set_portals_state`, `schedule_unlock_window`,
  * `cancel_unlock_window`, `schedule_daily_unlock_window`,
- * `cancel_daily_unlock_window`) are also registered, for 98 tools, and with
+ * `cancel_daily_unlock_window`) are also registered, for 100 tools, and with
  * NETBOX_ENABLE_DESTRUCTIVE as well the 15 destructive tools bring the total
- * to 113. `test/registration.test.ts` asserts all three counts against this
+ * to 115. `test/registration.test.ts` asserts all three counts against this
  * exact registration sequence.
  */
 

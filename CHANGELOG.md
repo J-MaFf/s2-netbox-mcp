@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `set_person_photo` uploads or replaces a person's photo from a local JPEG (NBAPI `ModifyPerson`). It checks the file type and size first (80 KB by default, `MAXKB` up to 650), and stores each photo under a name unique to the person, because the controller's default "lastname firstname" name can collide ([#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144)).
+- `modify_person` accepts `PRINTBADGE` to add or withdraw a badge print request ([#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144)).
+- `search_access_history` returns access records for a date/time range, optionally for one reader ([#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144)).
+- Access history records carry `TYPEDESCRIPTION` and `REASONDESCRIPTION`, the meanings of the numeric codes ([#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144)). The tool surface grows from 51/98/113 to **52/100/115**.
 - Added `bd prime` PreCompact hook in `.claude/settings.json` so sessions reload beads context ([#142](https://github.com/J-MaFf/s2-netbox-mcp/issues/142))
 
 ### Changed
@@ -14,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A failed command now reports whatever detail the controller sent, even outside the usual `ERRMSG` field, and names the command when it sent none. Before, both cases showed only "NetBox NBAPI command failed." ([#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144)).
 - `.gitignore` ignores `/.beads.gate.lock`, the bd 1.3+ gate lock written at the repo root, so the repo no longer shows as dirty ([#135](https://github.com/J-MaFf/s2-netbox-mcp/issues/135)).
 
 ## [0.6.0] — 2026-10-15

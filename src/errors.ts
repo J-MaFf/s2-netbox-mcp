@@ -39,8 +39,13 @@ export class NbapiApiError extends Error {
 export class NbapiFailError extends Error {
   readonly errmsg: string | undefined;
 
-  constructor(errmsg: string | undefined) {
-    super(errmsg ? `NetBox NBAPI command failed: ${errmsg}` : 'NetBox NBAPI command failed.');
+  /** @param command Named in the message only when there is no `errmsg` to show. */
+  constructor(errmsg: string | undefined, command?: string) {
+    super(
+      errmsg
+        ? `NetBox NBAPI command failed: ${errmsg}`
+        : `NetBox NBAPI command failed.${command ? ` ${command} returned FAIL with no error detail.` : ''}`
+    );
     this.name = 'NbapiFailError';
     this.errmsg = errmsg;
   }

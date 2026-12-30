@@ -369,8 +369,8 @@ below for that topic's full content:
 | `write-safety` | Naming the target and effect, waiting for explicit confirmation, preferring scheduled tools, and reversing every write. |
 
 `get_guide` is counted among the always-registered read tools below: the tool
-surface is **51** tools with both gates off, **98** with
-`NETBOX_ENABLE_WRITES`, and **113** with `NETBOX_ENABLE_DESTRUCTIVE` as well.
+surface is **52** tools with both gates off, **100** with
+`NETBOX_ENABLE_WRITES`, and **115** with `NETBOX_ENABLE_DESTRUCTIVE` as well.
 
 ## Workflow skill
 
@@ -421,6 +421,7 @@ To install it, see [Install the workflow skill](#install-the-workflow-skill-opti
 | `list_events`                | `ListEvents`             | — (optional `RESOLVEPARTITIONNAMES`, default `true`) |
 | `get_access_history`         | `GetAccessHistory`       | — (optional `STARTLOGID`/`AFTERLOGID`/`ORDER`/`MAXRECORDS`/`ENCODEDNUM`/`HOTSTAMP`/`CARDFORMAT`/`RESOLVENAMES`/`RESOLVEDESCRIPTIONS`) |
 | `get_reader_access_history`  | `GetAccessHistory` + `GetPerson` + `GetReaders` (composite) | `READERKEY` (optional `SCANWINDOW`/`MAXMATCHES`/`RESOLVEDESCRIPTIONS`) |
+| `search_access_history`      | `GetAccessHistory` + `GetReaders` + `GetPerson` (composite) | `STARTDTTM` (optional `ENDDTTM`/`READERKEY`/`MAXMATCHES`/`RESUMEAFTERLOGID`/`RESOLVENAMES`) |
 | `get_time_spec`              | `GetTimeSpec`            | `TIMESPECKEY`                 |
 | `get_time_specs`             | `GetTimeSpecs`           | — (optional `STARTFROMKEY`)   |
 | `get_time_spec_group`        | `GetTimeSpecGroup`       | `TIMESPECGROUPKEY`            |
@@ -539,6 +540,21 @@ already shares that identical `READERKEY` by construction. Set
 `RESOLVEDESCRIPTIONS: false` to omit the field entirely (not present at all,
 distinguishable from an unknown reader's `''`) and skip the `GetReaders`
 call.
+
+`search_access_history` answers "who used this door between these times". The
+controller ignores date filters on `GetAccessHistory`, so the tool
+binary-searches `LOGID`s for the start of the range (about 17 one-record calls
+on a 100,000-entry log), then pages forward and filters client-side by time
+and, if given, `READERKEY`. Times are the controller's local time, and both
+ends are inclusive. When a cap is reached first, the result has
+`complete: false` and a `RESUMEAFTERLOGID` to pass back in for the rest.
+
+Records from `search_access_history`, `get_reader_access_history`,
+`get_access_history` and `get_card_access_details` carry `TYPEDESCRIPTION` and
+`REASONDESCRIPTION`, the vendor guide's meanings for the numeric
+`TYPE`/`REASON` codes (type 2 is "Invalid access", reason 15 is "Card bit
+length mismatch"). The last two tools omit them only when both `RESOLVE*`
+flags are off, which returns the raw response.
 
 `get_access_history` optionally enriches each returned record with the
 badge-holder's name via `RESOLVENAMES: true` (default `false`): when set, it
@@ -751,6 +767,7 @@ section above for the gating rules and the shared `SUCCESS`/`WRITE:`/
 | `delete_access_level_group`   | `DeleteAccessLevelGroup`   | `ACCESSLEVELGROUPKEY`                            | destructive |
 | `add_person`                  | `AddPerson`                | `LASTNAME`                                       | write       |
 | `modify_person`               | `ModifyPerson`             | `PERSONID`                                       | write       |
+| `set_person_photo`            | `ModifyPerson` + `GetPerson` (composite) | `PERSONID`, `FILEPATH` (optional `MAXKB`) | write       |
 | `remove_person`               | `RemovePerson`             | `PERSONID`                                       | destructive |
 | `add_credential`              | `AddCredential`            | `PERSONID`, `CARDFORMAT` (+ `ENCODEDNUM` or `HOTSTAMP`) | write |
 | `modify_credential`           | `ModifyCredential`         | `PERSONID`                                       | write       |
@@ -1250,9 +1267,17 @@ window first), and `npm test` never runs it.
 
 ## Out of scope
 
-- Photo **upload** — the multipart POST to `/nbws/goforms/upload`, which is
-  not an NBAPI XML command at all. Reading a person's photo **is** supported:
-  `get_picture` wraps `GetPicture` and returns the Base64 JPEG unmodified.
+- Badge **layouts and print jobs** — the NBAPI can name a person's layout file
+  (`BADGELAYOUT`) and add or withdraw a print request (`modify_person`'s
+  `PRINTBADGE`), but it has no command to list or approve print jobs, print a
+  non-credential photo ID, or list, read or edit layouts. Use the web UI.
+- Card data for a **denied read** and the **enabled state of card formats** —
+  the NBAPI's history commands return no card number, facility code, format or
+  bit length, and `GetCardFormats` returns names only. `StreamEvents` can
+  report a card's number and bit length as it is read, but is out of scope
+  (below).
+- The multipart photo POST to `/nbws/goforms/upload`. `set_person_photo`
+  uploads through `ModifyPerson` instead.
 - Elevator and floor **writes** — not a choice: neither the v1 nor the v2
   guide documents any `Add`/`Modify`/`Delete` command for elevators or
   floors, so `get_elevators`/`get_floors` are read-only because the API is.

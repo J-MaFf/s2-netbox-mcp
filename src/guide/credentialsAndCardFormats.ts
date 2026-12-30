@@ -25,6 +25,10 @@ therefore needs the NetBox web UI's Activity Log (or the format configuration
 screen itself), not the NBAPI tools alone -- tell the user to check there
 rather than trying to infer an enabled/disabled state from an NBAPI response.
 
+The same goes for the card details of a denied read: access history gives the
+reader, time and reason, but no card number, facility code, format or bit
+length. The web UI's Activity Log has them.
+
 remove_person is a soft delete: the person record is not erased. It persists
 with DELETED set, and remains visible via get_person -- a lookup against that
 same PERSONID still returns the record, now carrying DELETED, rather than
