@@ -21,7 +21,7 @@ import { fetchTimeSpecNames } from '../timeSpecNames.js';
 
 const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'] as const;
 
-const weekdayFields: Record<string, z.ZodOptional<z.ZodEnum<['0', '1']>>> = Object.fromEntries(
+const weekdayFields: Record<string, z.ZodOptional<z.ZodEnum<{ '0': '0'; '1': '1' }>>> = Object.fromEntries(
   WEEKDAYS.map((day) => [day, z.enum(['0', '1']).optional().describe(`Optional. Whether this time spec is active on ${day.toLowerCase()} ("1") or not ("0").`)])
 );
 
