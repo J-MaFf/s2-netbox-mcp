@@ -1070,7 +1070,9 @@ async function main(): Promise<number> {
   results.push(await runGetCardAccessDetailsResolveDescriptionsCheck(client, encodedNum, cardFormat));
   results.push(await runGetCardAccessDetailsResolveNamesCheck(client, encodedNum, cardFormat));
 
-  results.push(await runCheck(client, 'get_event_history', NBAPI_COMMANDS.GET_EVENT_HISTORY, {}));
+  // One day only: the controller fails when more than 1,000 events match.
+  const oneDayAgo = new Date(Date.now() - 86_400_000).toISOString().slice(0, 19).replace('T', ' ');
+  results.push(await runCheck(client, 'get_event_history', NBAPI_COMMANDS.GET_EVENT_HISTORY, { STARTDTTM: oneDayAgo }));
   results.push(await runCheck(client, 'list_events', NBAPI_COMMANDS.LIST_EVENTS, {}));
   results.push(await runListEventsResolvePartitionNamesCheck(client));
   results.push(await runCheck(client, 'get_access_history', NBAPI_COMMANDS.GET_ACCESS_HISTORY, {}));

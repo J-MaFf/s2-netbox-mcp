@@ -15,6 +15,7 @@ import {
   type ToolTextResult,
   type ToolGateFlags,
 } from '../toolHelpers.js';
+import { NbapiFailError } from '../errors.js';
 import { getReaderAccessHistory } from '../readerAccessHistory.js';
 import { normalizeDttm, searchAccessHistory } from '../accessHistorySearch.js';
 import { withAccessCodeDescriptions } from '../accessCodes.js';
@@ -100,15 +101,36 @@ function withStringReaderKey(raw: XmlRecord): XmlRecord & { READERKEY: string } 
 export function registerEventsTools(server: McpServer, client: NetboxClient, gate: ToolGateFlags): void {
   server.tool(
     'get_event_history',
-    'Returns historical NetBox events for an optional event name/date range (wraps NBAPI GetEventHistory).',
+    'Returns historical NetBox events for an optional event name/date range (wraps NBAPI GetEventHistory). The ' +
+      'controller fails, instead of paging, when more than 1,000 events match, so give STARTDTTM on all but the ' +
+      'quietest systems.',
     {
       EVENTNAME: z.string().optional().describe('Optional. Restrict results to this event name.'),
-      STARTDTTM: z.string().optional().describe('Optional. Start of the date/time range to query (NBAPI-documented format).'),
-      ENDDTTM: z.string().optional().describe('Optional. End of the date/time range to query (NBAPI-documented format).'),
+      STARTDTTM: z.string().optional().describe('Optional. Earliest time, "YYYY-MM-DD[ HH:MM[:SS]]".'),
+      ENDDTTM: z.string().optional().describe('Optional. Latest time, "YYYY-MM-DD[ HH:MM[:SS]]" (a date covers the whole day).'),
       NEXTKEY: z.string().optional().describe('Optional. Pagination continuation cursor from a previous call.'),
     },
     READ_ONLY_TOOL,
-    async (args) => runNbapiTool(client, NBAPI_COMMANDS.GET_EVENT_HISTORY, mergeParams(args))
+    async (args) => {
+      const STARTDTTM = args.STARTDTTM === undefined ? undefined : normalizeDttm(args.STARTDTTM, 'start');
+      const ENDDTTM = args.ENDDTTM === undefined ? undefined : normalizeDttm(args.ENDDTTM, 'end');
+      if ((args.STARTDTTM !== undefined && !STARTDTTM) || (args.ENDDTTM !== undefined && !ENDDTTM)) {
+        return clientGuardError('STARTDTTM and ENDDTTM must be valid dates in the form "YYYY-MM-DD[ HH:MM[:SS]]".');
+      }
+      try {
+        const result = await client.call(NBAPI_COMMANDS.GET_EVENT_HISTORY, mergeParams({ ...args, STARTDTTM, ENDDTTM }));
+        return result.notFound ? notFoundResult() : { content: [{ type: 'text', text: formatAsJson(result.data) }] };
+      } catch (err) {
+        // Seen on 6.2.0: 1,000 matching events succeed, 1,001 return a FAIL with no text at all.
+        if (err instanceof NbapiFailError && !err.errmsg) {
+          return clientGuardError(
+            'GetEventHistory failed and the controller gave no reason. It does this when more than 1,000 events ' +
+              'match. Try a shorter STARTDTTM/ENDDTTM range, or an EVENTNAME.'
+          );
+        }
+        return toolErrorResult(err);
+      }
+    }
   );
 
   server.tool(

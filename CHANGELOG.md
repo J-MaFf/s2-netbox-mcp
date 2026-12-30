@@ -9,6 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Releases now also publish to the MCP Registry, which had stayed at 0.3.0 because that step was manual ([#153](https://github.com/J-MaFf/s2-netbox-mcp/issues/153)).
 
+### Fixed
+
+- `get_event_history` explains the controller's unexplained FAIL (more than 1,000 events match) and how to avoid it. It also accepts a plain date for `STARTDTTM`/`ENDDTTM` ([#152](https://github.com/J-MaFf/s2-netbox-mcp/issues/152)).
+
 ## [0.7.0] — 2026-12-30
 
 ### Added
