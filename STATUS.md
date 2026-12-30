@@ -28,11 +28,17 @@ then creates the matching GitHub Release from that tag's CHANGELOG entry.
 
 ## Current State — 2026-12-30
 
+### Event history and registry patch (`v0.7.1`)
+
+Issue [#156](https://github.com/J-MaFf/s2-netbox-mcp/issues/156). `get_event_history` explains the controller's bare FAIL when more than 1,000 events match and
+accepts plain dates ([#154](https://github.com/J-MaFf/s2-netbox-mcp/pull/154)). Releases now also publish to the MCP Registry ([#155](https://github.com/J-MaFf/s2-netbox-mcp/pull/155)). The full
+live check passes 70 of 70 on NetBox 6.2.0.
+
 ### Badge workflow, reporting database and security release (`v0.7.0`)
 
 Issue [#150](https://github.com/J-MaFf/s2-netbox-mcp/issues/150). Minor release with no removed or renamed tools. It also clears all 13 `npm audit`
-advisories, including the `zod` 3 to 4 upgrade ([#149](https://github.com/J-MaFf/s2-netbox-mcp/pull/149)). The full live check passes 69 of 70 on
-NetBox 6.2.0. `get_event_history` with no filters returns FAIL with no detail, and does the same on v0.6.0.
+advisories, including the `zod` 3 to 4 upgrade ([#149](https://github.com/J-MaFf/s2-netbox-mcp/pull/149)). The full live check passed 69 of 70 on
+NetBox 6.2.0; v0.7.1 fixes the last one.
 
 ### Badge workflow gaps
 
