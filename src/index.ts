@@ -25,6 +25,8 @@ import { registerAlarmTools } from './tools/alarm.js';
 import { registerMiscTools } from './tools/misc.js';
 import { registerUnlockWindowTools } from './tools/unlockWindow.js';
 import { registerDailyUnlockWindowTools } from './tools/dailyUnlockWindow.js';
+import { registerDatabaseTools } from './tools/database.js';
+import { createReportDatabase } from './database.js';
 
 /**
  * MCP server entrypoint. Registers every NetBox NBAPI tool on a stdio
@@ -40,7 +42,8 @@ import { registerDailyUnlockWindowTools } from './tools/dailyUnlockWindow.js';
  * `cancel_daily_unlock_window`) are also registered, for 100 tools, and with
  * NETBOX_ENABLE_DESTRUCTIVE as well the 15 destructive tools bring the total
  * to 115. `test/registration.test.ts` asserts all three counts against this
- * exact registration sequence.
+ * exact registration sequence. Setting NETBOX_DB_PASSWORD adds the 5 read-only
+ * reporting-database tools to any of them.
  */
 
 let config;
@@ -62,7 +65,7 @@ const gate: ToolGateFlags = {
   destructiveEnabled: config.enableDestructive,
 };
 
-const server = new McpServer({ name: 's2-netbox-mcp', version: SERVER_VERSION }, { instructions: buildInstructions(gate) });
+const server = new McpServer({ name: 's2-netbox-mcp', version: SERVER_VERSION }, { instructions: buildInstructions(gate, config.database !== undefined) });
 
 // check_connection wraps GetAPIVersion. It doesn't fit any one of the
 // tool-category modules, so it is registered directly here alongside the
@@ -101,6 +104,8 @@ registerDailyUnlockWindowTools(server, client, gate, {
   holidayGroup: config.dailyUnlockHolidayGroup,
   namePrefix: config.dailyUnlockNamePrefix,
 });
+
+if (config.database) registerDatabaseTools(server, createReportDatabase(config.database), config.baseUrl);
 
 registerShutdownHandlers(client);
 

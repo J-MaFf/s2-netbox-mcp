@@ -50,6 +50,20 @@
           "format": "string",
           "isSecret": false,
           "name": "NETBOX_ENABLE_DESTRUCTIVE"
+        },
+        {
+          "description": "Password of the controller's ODBC report user. Setting it adds five read-only reporting-database tools.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "NETBOX_DB_PASSWORD"
+        },
+        {
+          "description": "Path to a PEM copy of the controller's self-signed database certificate",
+          "isRequired": false,
+          "format": "filepath",
+          "isSecret": false,
+          "name": "NETBOX_DB_TLS_CERT_FILE"
         }
       ]
     }

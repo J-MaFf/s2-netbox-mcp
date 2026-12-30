@@ -244,6 +244,10 @@ suffices only for the read tools.
 | `NETBOX_UNLOCK_NAME_PREFIX`     | No       | `MCP Unlock Window` | Name prefix of every object the managed unlock window creates: the portal group (`<prefix>`), the time spec group (`<prefix> time specs`), and the per-segment holidays/time specs (`<prefix> first/middle/last`). 1-40 characters so the longest name (`<prefix> time specs`) fits the 64-character NAME limit. |
 | `NETBOX_DAILY_UNLOCK_HOLIDAY_GROUP` | No | `5` | The single holiday group reserved for the managed **daily recurring** unlock window — see **Scheduled daily unlock windows** below. Must be a single integer in `1..8`, and must not be a member of `NETBOX_UNLOCK_HOLIDAY_GROUPS` (the two features' reserved groups can never collide). |
 | `NETBOX_DAILY_UNLOCK_NAME_PREFIX` | No | `MCP Daily Unlock Window` | Name prefix of every object the managed daily unlock window creates: the portal group (`<prefix>`), the time spec group (`<prefix> time specs`), and the one holiday/time spec (`<prefix> schedule`). 1-40 characters so the longest name fits the 64-character NAME limit. |
+| `NETBOX_DB_PASSWORD`            | No       | — | Password of the controller's ODBC report user. Setting it registers the five **Reporting database tools** below. Never logged. NetBox keeps only its first 15 characters. |
+| `NETBOX_DB_TLS_CERT_FILE`       | No       | — | Path to a PEM copy of the controller's database certificate. Needed for the self-signed certificate controllers use. |
+| `NETBOX_DB_ALLOW_INSECURE_TLS`  | No       | `false` | Set to `true`/`1`/`yes` to skip certificate checks on the database connection. `NETBOX_ALLOW_INSECURE_TLS` doesn't affect it. |
+| `NETBOX_DB_HOST` / `NETBOX_DB_PORT` / `NETBOX_DB_NAME` / `NETBOX_DB_USER` | No | host of `NETBOX_BASE_URL` / `5432` / `s2config` / `report` | Database connection details. Change them only if your controller differs. |
 | `NETBOX_LIVE_TEST_PORTALKEY`    | No       | — | The `PORTALKEY` of the one door you designate safe to physically unlock during `npm run test:live:write`/`npm run test:live:write:daily`. Read only by those scripts, never by the server itself. |
 
 If any of the three required variables is missing, the server prints a single
@@ -726,6 +730,58 @@ controller even for a genuinely existing group, independent of this change.
 Set `RESOLVEMEMBERNAMES: false` to skip the fetch and get `TIMESPECKEYS`
 back exactly as `GetTimeSpecGroups` provides it (bare string or array of
 strings).
+
+### Reporting database tools (optional)
+
+NetBox can publish a read-only PostgreSQL reporting database (its "ODBC"
+setting). Set `NETBOX_DB_PASSWORD` and the server adds five read-only tools
+for questions the NBAPI can't answer, or answers slowly:
+
+| Tool | What it answers |
+| --- | --- |
+| `find_credential` | Who has this card number, in **any** card format? Shows the facility code, status and owner. |
+| `search_activity` | What happened at this door, at this time, to this person or card? Filters the whole activity log. |
+| `get_audit_trail` | Who changed what, and when? Shows old and new values, with password-type values redacted. |
+| `who_has_access` | Who holds this access level? |
+| `credential_audit` | Which active cards share a number, belong to deleted or expired people, or haven't been used lately? |
+
+They run fixed queries over a read-only connection, with row limits and a
+20-second timeout. No tool accepts SQL. Results cover every partition, whichever
+one the NBAPI session is in.
+
+**Set it up:**
+
+1. In NetBox, go to **Configuration → Site Settings → Network Controller → Data
+   Integration**. Under **ODBC**, tick **Enabled** and **SSL**, and replace the
+   default password. The field keeps only the first **15 characters** and
+   doesn't warn you when it cuts a longer one.
+2. Save a copy of the controller's certificate:
+
+   ```bash
+   openssl s_client -starttls postgres -connect <controller>:5432 </dev/null | openssl x509 > netbox-db.pem
+   ```
+
+   Do this from a network you trust, because the server will accept whichever
+   certificate you save here.
+3. Set `NETBOX_DB_PASSWORD` and `NETBOX_DB_TLS_CERT_FILE`, then restart the
+   server.
+
+**Security:** this opens port 5432 on the controller, and the report login can
+read every person, card and activity record. Limit that port to the computers
+that need it.
+
+**Limits** (seen on NetBox 6.2.0):
+
+- Denials with reason `Unknown` or `Card Bit Mismatch` have no card number in
+  the database. `search_activity` adds a `CARDDECODERURL` to those rows. Open it
+  while signed in to NetBox to see the raw card read.
+- NetBox caps its audit view at 10,000 rows in no set order, so on a busy system
+  recent changes can be missing. `get_audit_trail` always reports the dates
+  covered and warns when the cap is hit. NetBox's own Audit Trail report
+  (**Administration → Reports → History**) is the alternative.
+- The database doesn't show which readers are in a reader group, and its time
+  spec group column for access levels was always empty when tested. Use
+  `get_reader_group` and `get_access_level` for those.
 
 ### Write tools and Destructive tools
 

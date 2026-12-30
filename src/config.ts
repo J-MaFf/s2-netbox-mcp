@@ -34,6 +34,20 @@ export interface NetboxConfig {
   /** R7/R30 (stage-2 live write check only): the PORTALKEY the operator has
    * designated safe to physically unlock during a live write smoke test. */
   liveTestPortalKey: string | undefined;
+  /** Optional reporting database; undefined (NETBOX_DB_PASSWORD unset) leaves its tools unregistered. */
+  database: DatabaseConfig | undefined;
+}
+
+/** Connection to the controller's ODBC (PostgreSQL) reporting views. */
+export interface DatabaseConfig {
+  host: string;
+  port: number;
+  name: string;
+  user: string;
+  password: string;
+  /** PEM copy of the controller's certificate: accepted as is, or as the issuer of one valid for `host`. */
+  tlsCertFile: string | undefined;
+  allowInsecureTls: boolean;
 }
 
 export class NetboxConfigError extends Error {
@@ -158,12 +172,46 @@ function resolveDailyUnlockNamePrefix(raw: string | undefined): string {
 }
 
 /**
+ * Resolves the NETBOX_DB_* variables. NETBOX_DB_PASSWORD is the on switch; the
+ * rest default to what a NetBox controller uses. TLS verification has its own
+ * opt-out, so NETBOX_ALLOW_INSECURE_TLS never weakens this connection too.
+ */
+function resolveDatabaseConfig(env: NodeJS.ProcessEnv, baseUrl: string): DatabaseConfig | undefined {
+  const password = env.NETBOX_DB_PASSWORD;
+  if (!password) return undefined;
+
+  let host = env.NETBOX_DB_HOST;
+  if (!host) {
+    try {
+      host = new URL(baseUrl).hostname;
+    } catch {
+      throw new NetboxConfigError('NETBOX_DB_HOST must be set, because NETBOX_BASE_URL is not a valid URL to take it from.');
+    }
+  }
+
+  const port = env.NETBOX_DB_PORT || '5432';
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+    throw new NetboxConfigError('NETBOX_DB_PORT must be a port number in 1..65535.');
+  }
+
+  return {
+    host,
+    port: Number(port),
+    name: env.NETBOX_DB_NAME || 's2config',
+    user: env.NETBOX_DB_USER || 'report',
+    password,
+    tlsCertFile: env.NETBOX_DB_TLS_CERT_FILE || undefined,
+    allowInsecureTls: parseBool(env.NETBOX_DB_ALLOW_INSECURE_TLS),
+  };
+}
+
+/**
  * Reads and validates NETBOX_BASE_URL, NETBOX_USERNAME, NETBOX_PASSWORD, and
  * the optional NETBOX_ALLOW_INSECURE_TLS, NETBOX_API_PATH, NETBOX_EVENT_API_PATH,
  * NETBOX_ENABLE_WRITES, NETBOX_ENABLE_DESTRUCTIVE, NETBOX_UNLOCK_HOLIDAY_GROUPS,
  * NETBOX_UNLOCK_NAME_PREFIX, NETBOX_DAILY_UNLOCK_HOLIDAY_GROUP,
- * NETBOX_DAILY_UNLOCK_NAME_PREFIX, and NETBOX_LIVE_TEST_PORTALKEY from the given
- * environment (defaults to `process.env`). Throws NetboxConfigError with a
+ * NETBOX_DAILY_UNLOCK_NAME_PREFIX, NETBOX_LIVE_TEST_PORTALKEY, and NETBOX_DB_*
+ * from the given environment (defaults to `process.env`). Throws NetboxConfigError with a
  * single-line, actionable message (naming only the missing/invalid variable
  * name, never any value) if any required variable is missing or any
  * optional variable's value is invalid.
@@ -203,5 +251,6 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): NetboxC
     dailyUnlockHolidayGroup: resolveDailyUnlockHolidayGroup(env.NETBOX_DAILY_UNLOCK_HOLIDAY_GROUP, unlockHolidayGroups),
     dailyUnlockNamePrefix: resolveDailyUnlockNamePrefix(env.NETBOX_DAILY_UNLOCK_NAME_PREFIX),
     liveTestPortalKey: env.NETBOX_LIVE_TEST_PORTALKEY || undefined,
+    database: resolveDatabaseConfig(env, baseUrl!),
   };
 }

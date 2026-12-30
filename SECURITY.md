@@ -20,6 +20,11 @@ The blast radius depends entirely on how the server is configured:
 - **`NETBOX_ENABLE_WRITES=true` + `NETBOX_ENABLE_DESTRUCTIVE=true`:** the
   server can additionally delete/remove access-control objects.
 
+Setting `NETBOX_DB_PASSWORD` also connects the server to the controller's
+reporting database. That connection is read-only, but its login can read every
+cardholder and activity record, and it needs a database port open on the
+controller. See "Reporting database tools" in `README.md`.
+
 See the "Write access" section of `README.md` for the full gating rules.
 
 ## Reporting a vulnerability
@@ -29,7 +34,8 @@ for this repository rather than opening a public issue. This applies to:
 
 - Anything that could let a client bypass the read-only default or the
   write/destructive gates
-- Credential handling issues (e.g. `NETBOX_PASSWORD` ending up somewhere it
+- Credential handling issues (e.g. `NETBOX_PASSWORD` or
+  `NETBOX_DB_PASSWORD` ending up somewhere it
   shouldn't — logs, error messages, tool output)
 - Injection or parameter-smuggling issues in the NBAPI request building
 - Any other issue where the "physical-safety blast radius" above applies
