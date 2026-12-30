@@ -465,6 +465,7 @@ time and has no live sync from GitHub, so any README-only change needs a new ver
 | [#124](https://github.com/J-MaFf/s2-netbox-mcp/issues/124) | MCP tool annotations (`readOnlyHint`/`destructiveHint`) on every tool, matching its gate tier, so clients group tools by read/write/destructive | [#125](https://github.com/J-MaFf/s2-netbox-mcp/pull/125) |
 | [#129](https://github.com/J-MaFf/s2-netbox-mcp/issues/129) | Server reported a hardcoded `0.3.0` in the MCP handshake; now reads the version from `package.json` | [#131](https://github.com/J-MaFf/s2-netbox-mcp/pull/131) |
 | [#132](https://github.com/J-MaFf/s2-netbox-mcp/issues/132) | Cut v0.6.0 (minor: tool annotations, workflow skill plugin, handshake version fix -- all additive, no removed/renamed tools) | [#133](https://github.com/J-MaFf/s2-netbox-mcp/pull/133) |
+| [#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144) | Badge workflow gaps: photo upload, print requests, date-range access history, access code meanings, FAIL error detail | [#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145) |
 
 ### Open Issues
 
