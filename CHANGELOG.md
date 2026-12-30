@@ -17,6 +17,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Documented using a 1Password `op://` secret reference for `NETBOX_PASSWORD` in `.env` and MCP client config, and running the live checks under `op run` (`.env.example`, README, CONTRIBUTING) ([#140](https://github.com/J-MaFf/s2-netbox-mcp/issues/140)).
 
+### Security
+
+- Cleared all 13 `npm audit` advisories (2 critical, 3 high) by updating dependencies, including the `zod` 3 to 4 upgrade. Tool names and parameters are unchanged ([#148](https://github.com/J-MaFf/s2-netbox-mcp/issues/148)).
+
 ### Fixed
 
 - A failed command now reports whatever detail the controller sent, even outside the usual `ERRMSG` field, and names the command when it sent none. Before, both cases showed only "NetBox NBAPI command failed." ([#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145)).
