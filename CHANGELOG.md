@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Releases now also publish to the MCP Registry, which had stayed at 0.3.0 because that step was manual ([#153](https://github.com/J-MaFf/s2-netbox-mcp/issues/153)).
+
 ## [0.7.0] — 2026-12-30
 
 ### Added

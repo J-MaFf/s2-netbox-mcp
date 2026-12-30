@@ -55,3 +55,10 @@ jobs:
           fi
 
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+
+  registry:
+    needs: publish
+    permissions:
+      id-token: write # required for the registry's GitHub OIDC login
+      contents: read
+    uses: ./.github/workflows/publish-mcp-registry.yml

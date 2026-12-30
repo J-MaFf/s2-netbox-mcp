@@ -370,9 +370,8 @@ tracked as the GitHub milestone "Growth & adoption (v1)" (11/11 issues closed, n
    provenance attestation. `Publishing access` on npmjs.com is set to "Require two-factor
    authentication and disallow bypass 2fa tokens."
 5. **MCP directory listings** — `server.json` added (npm's `mcpName` field cross-references it);
-   published to the official MCP Registry as `io.github.J-MaFf/s2-netbox-mcp` via the
-   `mcp-publisher` CLI (GitHub device-code auth, re-run after every version bump to keep the
-   registry's version pointer current). Submitted to mcp.so
+   published to the official MCP Registry as `io.github.J-MaFf/s2-netbox-mcp` by
+   `.github/workflows/publish-mcp-registry.yml` after each npm release. Submitted to mcp.so
    ([chatmcp/mcpso#4163](https://github.com/chatmcp/mcpso/issues/4163)). PulseMCP has new
    submissions paused platform-wide; Glama appears to auto-crawl GitHub topics (no action taken);
    Smithery requires the maintainer's own GitHub OAuth connection through their dashboard (not
@@ -428,6 +427,7 @@ time and has no live sync from GitHub, so any README-only change needs a new ver
 | `server.json` | Official MCP Registry metadata (`io.github.J-MaFf/s2-netbox-mcp`); version kept in sync with `package.json` |
 | `.github/workflows/ci.yml` | Typecheck/test/build on every push/PR against `main`; a required status check |
 | `.github/workflows/publish.yml` | Publishes to npm via OIDC Trusted Publishing on every `v*` tag push, then creates the matching GitHub Release from that tag's CHANGELOG entry |
+| `.github/workflows/publish-mcp-registry.yml` | Publishes `server.json` to the MCP Registry through GitHub OIDC, after npm. Can also be run by hand |
 | `CONTRIBUTING.md` | Issue-first workflow, branch naming, PR conventions for outside contributors |
 | `SECURITY.md` | Private vulnerability reporting instructions; physical-safety blast radius by config level |
 
