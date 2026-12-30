@@ -14,7 +14,7 @@ const LOGGING_CALL_PATTERN = /console\.\w+\s*\(|process\.stdout\.write\s*\(|proc
 // since naming the variable in a "this one's missing" message is expected
 // and safe (e.g. config.ts's actionable startup error, live-check's skip
 // message). Only a genuine value-access next to a logging call is a finding.
-const PASSWORD_VALUE_ACCESS_PATTERN = /process\.env\.NETBOX_PASSWORD|\benv\.NETBOX_PASSWORD\b|\.password\b/;
+const PASSWORD_VALUE_ACCESS_PATTERN = /\benv\.NETBOX_(DB_)?PASSWORD\b|\.password\b/;
 
 function listTsFiles(dir: string): string[] {
   const out: string[] = [];

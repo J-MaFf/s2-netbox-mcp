@@ -22,7 +22,7 @@ import type { ToolGateFlags } from './toolHelpers.js';
  * instructions must not claim otherwise when `writesEnabled` is `false`,
  * even if `destructiveEnabled` happens to be `true`.
  */
-export function buildInstructions(gate: ToolGateFlags): string {
+export function buildInstructions(gate: ToolGateFlags, databaseEnabled = false): string {
   const paragraphs: string[] = [];
 
   paragraphs.push(
@@ -54,6 +54,15 @@ export function buildInstructions(gate: ToolGateFlags): string {
       'summary of each, or with topic set to one of those keys for that ' +
       "topic's full content."
   );
+
+  if (databaseEnabled) {
+    paragraphs.push(
+      "The controller's reporting database is also connected (read-only). " +
+        'Prefer find_credential to look up a card number, and search_activity ' +
+        'to search the log by time, door, person or reason; ' +
+        'who_has_access, credential_audit and get_audit_trail also use it.'
+    );
+  }
 
   if (gate.writesEnabled) {
     paragraphs.push(

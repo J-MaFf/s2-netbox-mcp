@@ -36,6 +36,14 @@ Not yet run live: the photo upload and `PRINTBADGE` (both are writes), and `sear
 to end (its paging behaviour was checked with live reads on 6.2.0). README "Out of scope" lists what
 the NBAPI cannot do: badge layouts, print-job status, card data on denied reads, enabled card formats.
 
+### Reporting database tools (unreleased)
+
+Issue [#146](https://github.com/J-MaFf/s2-netbox-mcp/issues/146). Five optional read-only tools over the controller's
+ODBC (PostgreSQL) views: `find_credential`, `search_activity`, `get_audit_trail`, `who_has_access`, `credential_audit`.
+Setting `NETBOX_DB_PASSWORD` adds 5 to each tool-surface count; unset, the counts don't change. New dependency: `pg`.
+Verified with live reads on NetBox 6.2.0, including the pinned certificate and the error messages. README "Reporting
+database tools" covers setup and limits, above all the 10,000-row cap NetBox puts on its audit view.
+
 ## Previous State — 2026-10-15
 
 ### Tool annotations + workflow skill release (`v0.6.0`)

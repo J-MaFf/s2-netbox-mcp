@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `modify_person` accepts `PRINTBADGE` to add or withdraw a badge print request ([#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145)).
 - `search_access_history` returns access records for a date/time range, optionally for one reader ([#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145)).
 - Access history records carry `TYPEDESCRIPTION` and `REASONDESCRIPTION`, the meanings of the numeric codes ([#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145)). The tool surface grows from 51/98/113 to **52/100/115**.
+- Added five optional read-only tools that query the controller's reporting (ODBC) database: `find_credential`, `search_activity`, `get_audit_trail`, `who_has_access` and `credential_audit`. They register only when `NETBOX_DB_PASSWORD` is set, so existing setups don't change. See README "Reporting database tools" ([#146](https://github.com/J-MaFf/s2-netbox-mcp/issues/146)).
 - Added `bd prime` PreCompact hook in `.claude/settings.json` so sessions reload beads context ([#142](https://github.com/J-MaFf/s2-netbox-mcp/issues/142))
 
 ### Changed

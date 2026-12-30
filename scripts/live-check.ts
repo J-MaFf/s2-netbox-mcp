@@ -1,5 +1,9 @@
 import 'dotenv/config';
-import { loadConfigFromEnv, NetboxConfigError } from '../src/config.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { loadConfigFromEnv, NetboxConfigError, type DatabaseConfig } from '../src/config.js';
+import { createReportDatabase } from '../src/database.js';
+import { registerDatabaseTools } from '../src/tools/database.js';
+import type { ToolTextResult } from '../src/toolHelpers.js';
 import { NetboxClient } from '../src/netboxClient.js';
 import { NBAPI_COMMANDS, type NbapiCommandName } from '../src/commands.js';
 import { findPortals } from '../src/portalSearch.js';
@@ -43,10 +47,10 @@ import { parseCardFormatName } from './liveCheckWriteHelpers.js';
  */
 
 let secret = '';
+let databaseSecret = '';
 
 function redact(text: string): string {
-  if (!secret) return text;
-  return text.split(secret).join('[REDACTED]');
+  return [secret, databaseSecret].filter(Boolean).reduce((out, value) => out.split(value).join('[REDACTED]'), text);
 }
 
 function log(line: string): void {
@@ -939,6 +943,25 @@ async function runSearchPersonDataNewFiltersCheck(
   return { name, pass: true, summary: `OK all ${accepted.length} filter(s) accepted: ${accepted.join(', ')}` };
 }
 
+/** Runs each reporting-database tool once. Only when NETBOX_DB_PASSWORD is set. Prints no record contents. */
+async function runDatabaseChecks(database: DatabaseConfig, baseUrl: string): Promise<CheckResult[]> {
+  type Handler = (args: Record<string, unknown>) => Promise<ToolTextResult>;
+  const handlers = new Map<string, Handler>();
+  const recorder = { tool: (...args: unknown[]) => handlers.set(args[0] as string, args[4] as Handler) };
+  registerDatabaseTools(recorder as unknown as McpServer, createReportDatabase(database), baseUrl);
+
+  const args: Record<string, Record<string, unknown>> = {
+    find_credential: { CARDNUMBER: '1' },
+    who_has_access: { ACCESSLEVEL: 'mcp-live-check-no-such-level' },
+  };
+  return Promise.all(
+    [...handlers].map(async ([name, handler]) => {
+      const result = await handler({ MAXRECORDS: 1, ...args[name] });
+      return { name, pass: !result.isError, summary: result.isError ? result.content[0].text : 'query succeeded' };
+    })
+  );
+}
+
 async function main(): Promise<number> {
   const baseUrl = process.env.NETBOX_BASE_URL;
   const username = process.env.NETBOX_USERNAME;
@@ -961,6 +984,7 @@ async function main(): Promise<number> {
   }
 
   secret = config.password;
+  databaseSecret = config.database?.password ?? '';
 
   const client = new NetboxClient(config);
   const results: CheckResult[] = [];
@@ -1231,6 +1255,8 @@ async function main(): Promise<number> {
       namePrefix: config.dailyUnlockNamePrefix,
     })
   );
+
+  if (config.database) results.push(...(await runDatabaseChecks(config.database, config.baseUrl)));
 
   await client.logout();
 
