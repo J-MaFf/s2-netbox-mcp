@@ -4,6 +4,7 @@ import { NetboxClient } from '../src/netboxClient.js';
 import { NBAPI_COMMANDS, type NbapiCommandName } from '../src/commands.js';
 import { findPortals } from '../src/portalSearch.js';
 import { getReaderAccessHistory } from '../src/readerAccessHistory.js';
+import { normalizeDttm, searchAccessHistory } from '../src/accessHistorySearch.js';
 import { asRecord, asRecordList, keyList, text } from '../src/paging.js';
 import { enrichWithPersonNames } from '../src/personEnrichment.js';
 import { enrichWithReaderDescriptions, fetchReaderDescriptions } from '../src/readerDescriptions.js';
@@ -18,7 +19,7 @@ import { parseCardFormatName } from './liveCheckWriteHelpers.js';
 
 /**
  * Opt-in live-controller smoke test (satisfies acceptance criterion C19/R29).
- * Covers all 50 always-registered read tools and issues no write/control
+ * Covers all 51 controller-backed, always-registered read tools and issues no write/control
  * command. (This count has grown since the script's original 34 — most
  * recently by the 12 NBAPI v2 read tools of
  * specs/archive/nbapi-v2-full-conformance.md R8 — and is kept in sync here rather
@@ -208,6 +209,23 @@ async function runGetReaderAccessHistoryCheck(client: NetboxClient, readerKey: s
         `OK ${result.matchCount} match(es) for READERKEY ${readerKey} over the most recent ${result.scanWindow} records ` +
         `(truncated=${result.truncated}), READERDESCRIPTION="${result.READERDESCRIPTION}"`,
     };
+  } catch (err) {
+    return { name, pass: false, summary: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** search_access_history is composite, so it is driven directly: the newest
+ * record's own timestamp is a range that must contain at least that record. */
+async function runSearchAccessHistoryCheck(client: NetboxClient): Promise<CheckResult> {
+  const name = 'search_access_history';
+  try {
+    const newest = await client.call(NBAPI_COMMANDS.GET_ACCESS_HISTORY, { MAXRECORDS: '1' });
+    const [record] = asRecordList(asRecord(asRecord(newest.data).ACCESSES).ACCESS);
+    const dttm = record && normalizeDttm(text(record.DTTM), 'start');
+    if (!dttm) return { name, pass: true, summary: 'SKIPPED (no access history record to test against)' };
+    const result = await searchAccessHistory(client, { STARTDTTM: dttm, ENDDTTM: dttm });
+    const pass = result.matches.some((match) => text(match.LOGID) === text(record.LOGID));
+    return { name, pass, summary: `${pass ? 'OK' : 'newest record not found;'} ${result.matchCount} match(es), ${result.recordsScanned} scanned` };
   } catch (err) {
     return { name, pass: false, summary: err instanceof Error ? err.message : String(err) };
   }
@@ -991,6 +1009,7 @@ async function main(): Promise<number> {
   results.push(await runFindPortalsCheck(client, findFirstMatchingId(portals.data, /^NAME$/i)));
 
   results.push(await runGetReaderAccessHistoryCheck(client, findFirstMatchingId(readers.data, /READERKEY/i)));
+  results.push(await runSearchAccessHistoryCheck(client));
 
   const cardFormats = await runCheck(client, 'get_card_formats', NBAPI_COMMANDS.GET_CARD_FORMATS, {});
   results.push(cardFormats);

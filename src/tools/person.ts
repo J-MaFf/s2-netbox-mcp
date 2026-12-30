@@ -21,6 +21,15 @@ import {
 import { asRecord, asRecordList, text, type XmlRecord } from '../paging.js';
 import { enrichWithReaderDescriptions } from '../readerDescriptions.js';
 import { enrichWithPersonNames } from '../personEnrichment.js';
+import { withAccessCodeDescriptions } from '../accessCodes.js';
+import {
+  DEFAULT_MAX_PHOTO_KB,
+  MAX_PHOTO_KB,
+  MAX_READABLE_PHOTO_KB,
+  PhotoFileError,
+  photoFileName,
+  readJpeg,
+} from '../personPhoto.js';
 
 // SearchPersonData supports UDF1-UDF20 as search filters (per the Command
 // reference). Generated rather than hand-typed twenty times over.
@@ -147,9 +156,10 @@ const personCommonOptionalFields = {
  * SearchPersonData, GetCardAccessDetails, GetCardFormats) plus the R16/R17
  * write tools (AddPerson, ModifyPerson, RemovePerson, AddCredential,
  * ModifyCredential, RemoveCredential). Field names are copied verbatim from
- * the spec's "Command reference" section. `PICTURE`/`PICTUREEXT`/
- * `PICTUREURL` and the S2-Global-only `PARTITIONKEY` are deliberately not
- * exposed (R16 / spec Out of scope).
+ * the spec's "Command reference" section. The S2-Global-only `PARTITIONKEY`
+ * is deliberately not exposed (R16 / spec Out of scope). `PICTURE`/
+ * `PICTUREEXT`/`PICTUREURL` are reached only through `set_person_photo`, which
+ * reads the image from disk so its Base64 never passes through the model.
  *
  * get_card_access_details's RESOLVEDESCRIPTIONS (specs/get-access-history-
  * resolve-descriptions.md, R3) enriches each returned ACCESS record's
@@ -248,7 +258,9 @@ export function registerPersonTools(server: McpServer, client: NetboxClient, gat
       "owner's FIRSTNAME/LASTNAME/FULLNAME/NOTES (default false — off) via a single GetPerson lookup for the " +
       "card's one PERSONID — cheaper than get_access_history's RESOLVENAMES, which pays one GetPerson call per " +
       'distinct person across many records, since a card has exactly one owner. The four fields land on the ' +
-      'top level of the response, alongside PERSONID/DISABLED/EXPDATE, not on each ACCESS record.',
+      'top level of the response, alongside PERSONID/DISABLED/EXPDATE, not on each ACCESS record. ACCESS records ' +
+      'also carry TYPEDESCRIPTION/REASONDESCRIPTION, the meaning of the numeric TYPE/REASON codes, unless both ' +
+      'RESOLVE flags are off.',
     {
       ENCODEDNUM: z.string().describe('Required. The encoded card number whose access details should be retrieved.'),
       CARDFORMAT: z.string().describe('Required. The card format of ENCODEDNUM.'),
@@ -291,7 +303,7 @@ export function registerPersonTools(server: McpServer, client: NetboxClient, gat
         }
         let details = asRecord(result.data);
         const accesses = asRecord(details.ACCESSES);
-        let records: XmlRecord[] = asRecordList(accesses.ACCESS);
+        let records: XmlRecord[] = asRecordList(accesses.ACCESS).map(withAccessCodeDescriptions);
         if (resolveDescriptions) {
           records = await enrichWithReaderDescriptions(client, records.map(withStringReaderKey));
         }
@@ -322,7 +334,8 @@ export function registerPersonTools(server: McpServer, client: NetboxClient, gat
 
   server.tool(
     'get_card_formats',
-    'Returns the card formats configured on the NetBox system (wraps NBAPI GetCardFormats). No parameters required.',
+    'Returns the card formats configured on the NetBox system (wraps NBAPI GetCardFormats). No parameters required. ' +
+      'Lists names only, including disabled formats: the NBAPI does not report which ones are enabled.',
     {},
     READ_ONLY_TOOL,
     async () => runNbapiTool(client, NBAPI_COMMANDS.GET_CARD_FORMATS, {})
@@ -330,9 +343,9 @@ export function registerPersonTools(server: McpServer, client: NetboxClient, gat
 
   // --- NBAPI v2-only person reads ------------------------------------------
   // GetPicture and the three VirtualCredentialRequest commands are documented
-  // only in the April-2025 NBAPI v2 guide (#API2-UG-8). Photo *upload* stays
-  // out of scope: it is a multipart POST to /nbws/goforms/upload, not an NBAPI
-  // XML command at all.
+  // only in the April-2025 NBAPI v2 guide (#API2-UG-8). Photo upload goes
+  // through ModifyPerson (set_person_photo below), not the guide's alternative
+  // multipart POST to /nbws/goforms/upload.
 
   server.tool(
     'get_picture',
@@ -433,6 +446,14 @@ export function registerPersonTools(server: McpServer, client: NetboxClient, gat
         ...personCommonOptionalFields,
         ACCESSLEVELS: accessLevelsField,
         VEHICLES: vehiclesModifyField,
+        PRINTBADGE: z
+          .enum(['TRUE', 'FALSE'])
+          .optional()
+          .describe(
+            'Optional. "TRUE" adds a badge print request for this person to the controller\'s badge print queue (it may ' +
+              'then be printed on a real badge printer); "FALSE" withdraws it. The NBAPI cannot list or approve requests, ' +
+              'or choose non-credential photo ID printing. Set BADGELAYOUT first if the person has no layout.'
+          ),
         PERSONPURGE: z.enum(['TRUE']).optional().describe('Optional. Permanently purges the person record.'),
         DELETED: z.enum(['TRUE', 'FALSE']).optional().describe('Optional. Marks the person record deleted/undeleted.'),
         ALLPARTITIONS: z.enum(['TRUE']).optional().describe('Optional. Applies the modification across all partitions.'),
@@ -460,6 +481,70 @@ export function registerPersonTools(server: McpServer, client: NetboxClient, gat
           }),
           formatWriteSuccess
         );
+      }
+    );
+
+    server.tool(
+      'set_person_photo',
+      "WRITE: Uploads a person's photo ID image from a local JPEG file, replacing any existing photo (wraps NBAPI " +
+        'ModifyPerson, with GetPerson before and after). The file is read on the machine running this server. Returns ' +
+        'the previous and new picture file names. To keep a copy of the current photo, call get_picture first: this ' +
+        `server cannot restore a replaced photo. ${AD_SYNC_CAUTION}`,
+      {
+        PERSONID: z.string().min(1).describe('Required. The PERSONID whose photo should be set.'),
+        FILEPATH: z.string().describe('Required. Absolute path of a local JPEG file.'),
+        MAXKB: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_PHOTO_KB)
+          .optional()
+          .describe(
+            `Optional. Refuse files larger than this many KB (default ${DEFAULT_MAX_PHOTO_KB}, the controller's default ` +
+              `Photo ID Size Limit; the NBAPI maximum is ${MAX_PHOTO_KB}). get_picture cannot read back photos over ` +
+              `${MAX_READABLE_PHOTO_KB} KB.`
+          ),
+      },
+      WRITE_TOOL,
+      async ({ PERSONID, FILEPATH, MAXKB }): Promise<ToolTextResult> => {
+        try {
+          const photo = await readJpeg(FILEPATH, MAXKB ?? DEFAULT_MAX_PHOTO_KB);
+          const before = await client.call(NBAPI_COMMANDS.GET_PERSON, { PERSONID });
+          if (before.notFound) return notFoundResult();
+          const person = asRecord(before.data);
+          const result = await client.call(NBAPI_COMMANDS.MODIFY_PERSON, {
+            PERSONID,
+            PICTURE: photo.toString('base64'),
+            PICTUREEXT: 'jpg',
+            PICTUREURL: photoFileName(PERSONID),
+          });
+          if (result.notFound) return notFoundResult();
+          // The write has succeeded; a failed read-back must not report it as an error.
+          const pictureUrl = await client.call(NBAPI_COMMANDS.GET_PERSON, { PERSONID }).then(
+            (after) => text(asRecord(after.data).PICTUREURL),
+            () => null
+          );
+          return {
+            content: [
+              {
+                type: 'text',
+                text: formatWriteSuccess({
+                  PERSONID,
+                  FIRSTNAME: text(person.FIRSTNAME),
+                  LASTNAME: text(person.LASTNAME),
+                  previousPictureUrl: text(person.PICTUREURL),
+                  pictureUrl,
+                  sizeBytes: photo.length,
+                  ...(pictureUrl
+                    ? {}
+                    : { warning: 'The controller accepted the photo, but reading the record back did not confirm it. Check with get_picture.' }),
+                }),
+              },
+            ],
+          };
+        } catch (err) {
+          return err instanceof PhotoFileError ? clientGuardError(err.message) : toolErrorResult(err);
+        }
       }
     );
 

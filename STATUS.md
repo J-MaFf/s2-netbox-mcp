@@ -26,7 +26,17 @@ to the mcp.so directory. Releases publish themselves via GitHub Actions + npm Tr
 (OIDC) on every `v*` tag push — no manual `npm login`/token ever needed again. The same workflow
 then creates the matching GitHub Release from that tag's CHANGELOG entry.
 
-## Current State — 2026-10-15
+## Current State — 2026-12-30
+
+### Badge workflow gaps (unreleased)
+
+Issue [#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144). Adds `set_person_photo`, `search_access_history`, `modify_person`'s `PRINTBADGE`,
+descriptions of access `TYPE`/`REASON` codes, and fuller FAIL error detail. Tool surface: **52/100/115**.
+Not yet run live: the photo upload and `PRINTBADGE` (both are writes), and `search_access_history` end
+to end (its paging behaviour was checked with live reads on 6.2.0). README "Out of scope" lists what
+the NBAPI cannot do: badge layouts, print-job status, card data on denied reads, enabled card formats.
+
+## Previous State — 2026-10-15
 
 ### Tool annotations + workflow skill release (`v0.6.0`)
 
@@ -389,6 +399,8 @@ time and has no live sync from GitHub, so any README-only change needs a new ver
 | `src/tools/hardware.ts` | Mercury panel / network node / SIO tools (6 reads, 6 writes, 3 destructive deletes). Nested `NETWORK`/`SIOCHANNELSETTINGS` blocks, closed `TYPE` enums, `TRUE`/`FALSE` string booleans. **Not live-verified** — no Mercury/SIO hardware on the reference controller |
 | `src/tools/alarm.ts` | `get_alarms` (read) and `add_duty_log` (write). The v2 alarm-queue workflow commands (`AckAlarm`, `AckEvent`, `AlarmClearActions`, `AlarmSetOwner`, `EventClearActions`) are deliberately not wired in |
 | `docs/reference/nbapi-command-diff.md` | The three-way command diff: v1-2024 guide vs v2-2025 guide vs this server, 118 command rows plus a parameter-level diff of all 81 pre-existing commands, and the elevators/floors, protocol and Data Operations findings |
+| `src/accessHistorySearch.ts`, `src/accessCodes.ts` | `search_access_history`'s date-range search, and the TYPE/REASON code meanings |
+| `src/personPhoto.ts` | Local JPEG checks and per-person file naming for `set_person_photo` |
 | `src/xml.ts` | NBAPI XML request building (nested/array PARAMS) / response parsing |
 | `src/errors.ts` | APIERROR code descriptions, `NbapiApiError`/`NbapiFailError` |
 | `src/toolHelpers.ts` | `runNbapiTool`, `ToolGateFlags`, `formatWriteSuccess`, `clientGuardError`/`destructiveFlagRequired`, `wrapList` |
@@ -396,7 +408,7 @@ time and has no live sync from GitHub, so any README-only change needs a new ver
 | `src/instructions.ts` | `buildInstructions(gate)`: builds the MCP `instructions` string -- access model, `KEY`-not-name convention, controller-text-is-data rule, and the write/destructive confirm-before-acting policy, gated correctly on `writesEnabled`/`destructiveEnabled` |
 | `src/guide/*.ts`, `src/tools/guide.ts` | `GUIDE_TOPICS` (six generic reference topics) and the always-on `get_guide` tool that serves them -- pure in-process lookup, no controller call |
 | `plugins/s2-netbox-workflows/`, `.claude-plugin/marketplace.json` | Optional `s2-netbox-workflows` skill-only Claude Code plugin (its manifest + the onboard/offboard/event-unlock/badge-denied Agent Skill) and the root marketplace that lists it -- markdown/JSON only, not part of the npm package |
-| `scripts/live-check.ts` | Opt-in live read-only smoke test (`npm run test:live`) — 64 checks covering every always-registered read tool |
+| `scripts/live-check.ts` | Opt-in live read-only smoke test (`npm run test:live`) — 65 checks covering every always-registered read tool |
 | `scripts/live-check-write.ts`, `scripts/liveCheckWriteHelpers.ts` | Opt-in live write smoke test (`npm run test:live:write`) and its unit-tested pure helpers |
 | `scripts/live-check-write-daily.ts` | Opt-in live write smoke test for the daily window (`npm run test:live:write:daily`) |
 | `test/fakeNetbox.ts` | Stateful in-memory controller double for the composite tools' tests (reproduces the live 6.2.0 quirks) |
@@ -453,6 +465,7 @@ time and has no live sync from GitHub, so any README-only change needs a new ver
 | [#124](https://github.com/J-MaFf/s2-netbox-mcp/issues/124) | MCP tool annotations (`readOnlyHint`/`destructiveHint`) on every tool, matching its gate tier, so clients group tools by read/write/destructive | [#125](https://github.com/J-MaFf/s2-netbox-mcp/pull/125) |
 | [#129](https://github.com/J-MaFf/s2-netbox-mcp/issues/129) | Server reported a hardcoded `0.3.0` in the MCP handshake; now reads the version from `package.json` | [#131](https://github.com/J-MaFf/s2-netbox-mcp/pull/131) |
 | [#132](https://github.com/J-MaFf/s2-netbox-mcp/issues/132) | Cut v0.6.0 (minor: tool annotations, workflow skill plugin, handshake version fix -- all additive, no removed/renamed tools) | [#133](https://github.com/J-MaFf/s2-netbox-mcp/pull/133) |
+| [#144](https://github.com/J-MaFf/s2-netbox-mcp/issues/144) | Badge workflow gaps: photo upload, print requests, date-range access history, access code meanings, FAIL error detail | [#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145) |
 
 ### Open Issues
 

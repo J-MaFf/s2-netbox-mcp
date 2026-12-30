@@ -3,6 +3,7 @@ import { NBAPI_COMMANDS } from './commands.js';
 import { asRecord, asRecordList, text, type XmlRecord } from './paging.js';
 import { enrichWithPersonNames, type PersonEnrichment } from './personEnrichment.js';
 import { fetchReaderDescriptions } from './readerDescriptions.js';
+import { withAccessCodeDescriptions, type AccessCodeDescriptions } from './accessCodes.js';
 
 /**
  * Reader access (grant/deny) history: composite read over the NBAPI's
@@ -69,7 +70,7 @@ export interface AccessHistoryRecord {
   REASON: string;
 }
 
-export type EnrichedAccessHistoryRecord = AccessHistoryRecord & PersonEnrichment;
+export type EnrichedAccessHistoryRecord = AccessHistoryRecord & PersonEnrichment & AccessCodeDescriptions;
 
 function toAccessHistoryRecord(raw: XmlRecord): AccessHistoryRecord {
   return {
@@ -228,7 +229,7 @@ export async function getReaderAccessHistory(
     scanWindow,
     matchCount: limited.length,
     truncated,
-    matches: await enrichWithPersonNames(client, limited),
+    matches: await enrichWithPersonNames(client, limited.map(withAccessCodeDescriptions)),
   };
 
   if (resolveDescriptions) {

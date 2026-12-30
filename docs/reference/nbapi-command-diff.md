@@ -138,7 +138,7 @@ handled inside `src/netboxClient.ts`.
 | `GetOutputs` | Yes | Yes | Yes | Yes | `get_outputs` | — |
 | `GetPartitions` | Yes | Yes | Yes | Yes | `get_partitions` | — |
 | `GetPerson` | Yes | Yes | Yes | Yes | `get_person` | — |
-| `GetPicture` | Yes | Yes | No | Yes | `get_picture` | Added by this spec. Photo *upload* stays out of scope: it is a multipart POST to `/nbws/goforms/upload`, not an NBAPI XML command. |
+| `GetPicture` | Yes | Yes | No | Yes | `get_picture` | Added by this spec. Upload goes through `ModifyPerson` (`set_person_photo`, #144), not the guide's alternative multipart POST to `/nbws/goforms/upload`. |
 | `GetPortalGroup` | Yes | Yes | Yes | Yes | `get_portal_group` | — |
 | `GetPortalGroups` | Yes | Yes | Yes | Yes | `get_portal_groups` | — |
 | `GetPortals` | Yes | Yes | Yes | Yes | `get_portals` | No singular `GetPortal` exists in either guide; `get_portals` nests each portal’s readers instead. |
@@ -387,7 +387,7 @@ reason:
 | `GetPerson` | `USERNAME`, `ROLE`, `AUTHTYPE` | Alternative lookup keys for fetching *one* person. This server keeps a clean split: `get_person` is the by-`PERSONID` read, and `search_person_data` is the filtered search — and `search_person_data` already covers finding people by attribute. Adding three more identifiers to `get_person` would give it two mutually exclusive calling conventions with no error when both are supplied. Revisit if a caller actually needs a by-username lookup. |
 | `GetPerson`, `AddPerson`, `ModifyPerson`, `AddAccessLevelGroup`, `ModifyAccessLevelGroup`, `GetAccessLevels`, `GetAccessLevelNames` | `PARTITIONKEY` (where the guide marks it "NetBox Global API Only") | NetBox Global is out of scope for this server (README Out-of-scope). Note this is only the *Global-only* occurrences: the plain-NetBox `PARTITIONKEY` filters on `GetAccessLevels` and `GetAccessLevelGroups` **are** modelled, and are live-verified by `scripts/live-check.ts`. |
 | `ModifyPerson` | `TRACE`, `TRACEMESSAGE` | Turning on person tracing changes what the controller writes to the activity log for every badge read by that person — a monitoring-side-effect setting, not a person attribute. It has never been exercised against the reference controller, and a write tool that silently changes audit behaviour is the wrong default. Out of scope; file an issue if it is wanted. |
-| `AddPerson`, `ModifyPerson` | `PICTURE`, `PICTUREEXT`, `PICTUREURL` | Photo *upload* is out of scope (see below and the README). `get_picture` covers the read direction. |
+| `AddPerson` | `PICTURE`, `PICTUREEXT`, `PICTUREURL` | Create the person, then call `set_person_photo`, which sends these three on `ModifyPerson` (#144). |
 
 No other parameter documented in v2 for a pre-existing command is missing from its tool's schema.
 

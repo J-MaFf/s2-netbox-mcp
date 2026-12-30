@@ -70,6 +70,7 @@ describe('registerPersonTools', () => {
         'get_virtual_credential_request',
         'add_virtual_credential_request',
         'remove_virtual_credential_request',
+        'set_person_photo',
       ].sort()
     );
   });
@@ -300,7 +301,7 @@ describe('registerPersonTools', () => {
         NOTES: 'VIP',
         ACCESSES: {
           ACCESS: [
-            { LOGID: '49809', DTTM: 'd', NODEDTTM: 'n', TYPE: '1', REASON: '', READERKEY: '52', PORTALKEY: '18', PORTALNAME: '02RB06' },
+            { LOGID: '49809', DTTM: 'd', NODEDTTM: 'n', TYPE: '1', REASON: '', TYPEDESCRIPTION: 'Valid access', REASONDESCRIPTION: '', READERKEY: '52', PORTALKEY: '18', PORTALNAME: '02RB06' },
           ],
         },
         NEXTLOGID: '49805',
@@ -524,7 +525,7 @@ describe('registerPersonTools', () => {
           DTTM: 'd',
           NODEDTTM: 'n',
           TYPE: '1',
-          REASON: '',
+          REASON: '', TYPEDESCRIPTION: 'Valid access', REASONDESCRIPTION: '',
           READERKEY: '52',
           PORTALKEY: '18',
           PORTALNAME: '02RB06',
@@ -588,7 +589,7 @@ describe('registerPersonTools', () => {
           DTTM: 'd',
           NODEDTTM: 'n',
           TYPE: '1',
-          REASON: '',
+          REASON: '', TYPEDESCRIPTION: 'Valid access', REASONDESCRIPTION: '',
           READERKEY: '52',
           PORTALKEY: '18',
           PORTALNAME: '02RB06',
@@ -689,7 +690,7 @@ describe('registerPersonTools', () => {
       expect(keys.sort()).toEqual([...nonUdf, ...Array.from({ length: 20 }, (_, i) => `UDF${i + 1}`)].sort());
     });
 
-    it('modify_person schema is add_person’s optionals plus PERSONPURGE/DELETED/ALLPARTITIONS', () => {
+    it('modify_person schema is add_person’s optionals plus PERSONPURGE/DELETED/ALLPARTITIONS/PRINTBADGE', () => {
       const server = new FakeServer();
       const { client } = fakeClient();
       registerPersonTools(server as unknown as McpServer, client, WRITES_ON);
@@ -723,6 +724,7 @@ describe('registerPersonTools', () => {
         'PERSONPURGE',
         'DELETED',
         'ALLPARTITIONS',
+        'PRINTBADGE',
       ];
       expect(keys.sort()).toEqual([...nonUdf, ...Array.from({ length: 20 }, (_, i) => `UDF${i + 1}`)].sort());
     });
@@ -1443,12 +1445,12 @@ describe('registerPortalTools', () => {
 });
 
 describe('registerEventsTools', () => {
-  it('registers exactly get_event_history, list_events, get_access_history, get_reader_access_history when writes are off', () => {
+  it('registers exactly get_event_history, list_events, get_access_history, get_reader_access_history, search_access_history when writes are off', () => {
     const server = new FakeServer();
     const { client } = fakeClient();
     registerEventsTools(server as unknown as McpServer, client, WRITES_OFF);
     expect(server.registrations.map((r) => r.name).sort()).toEqual(
-      ['get_access_history', 'get_event_history', 'get_reader_access_history', 'list_events'].sort()
+      ['get_access_history', 'get_event_history', 'get_reader_access_history', 'list_events', 'search_access_history'].sort()
     );
   });
 
@@ -1848,7 +1850,7 @@ describe('registerEventsTools', () => {
           DTTM: 'd1',
           NODEDTTM: 'n1',
           TYPE: '1',
-          REASON: '',
+          REASON: '', TYPEDESCRIPTION: 'Valid access', REASONDESCRIPTION: '',
           FIRSTNAME: 'Joey',
           LASTNAME: 'Maffiola',
           FULLNAME: 'Joey Maffiola',
@@ -1863,7 +1865,7 @@ describe('registerEventsTools', () => {
           DTTM: 'd2',
           NODEDTTM: 'n2',
           TYPE: '1',
-          REASON: '',
+          REASON: '', TYPEDESCRIPTION: 'Valid access', REASONDESCRIPTION: '',
           FIRSTNAME: 'Ann',
           LASTNAME: 'Smith',
           FULLNAME: 'Ann Smith',
@@ -2010,7 +2012,7 @@ describe('registerEventsTools', () => {
           DTTM: 'd1',
           NODEDTTM: 'n1',
           TYPE: '1',
-          REASON: '',
+          REASON: '', TYPEDESCRIPTION: 'Valid access', REASONDESCRIPTION: '',
           READERDESCRIPTION: '',
         },
       ]);

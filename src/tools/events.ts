@@ -16,6 +16,8 @@ import {
   type ToolGateFlags,
 } from '../toolHelpers.js';
 import { getReaderAccessHistory } from '../readerAccessHistory.js';
+import { normalizeDttm, searchAccessHistory } from '../accessHistorySearch.js';
+import { withAccessCodeDescriptions } from '../accessCodes.js';
 import { asRecord, asRecordList, text, type XmlRecord } from '../paging.js';
 import { enrichWithPersonNames } from '../personEnrichment.js';
 import { enrichWithReaderDescriptions } from '../readerDescriptions.js';
@@ -62,6 +64,8 @@ import { fetchPartitionNames } from '../partitionNames.js';
  * loud failure for a silently wrong one, so date-range filtering is removed
  * rather than fixed, for the same reason already true of
  * get_reader_access_history's own record-count-window design.
+ * search_access_history covers date ranges instead, by locating the range's
+ * LOGIDs and filtering client-side (src/accessHistorySearch.ts).
  *
  * trigger_event is routed to NETBOX_EVENT_API_PATH automatically by
  * NetboxClient (R6) — this module never references a request path itself.
@@ -162,7 +166,10 @@ export function registerEventsTools(server: McpServer, client: NetboxClient, gat
       'inverted, opt-*out* default, unlike RESOLVENAMES/dryRun-style flags elsewhere): each returned record is ' +
       "enriched with the reader's human-readable READERDESCRIPTION via one GetReaders full-table fetch per " +
       'call (not per record, since the reader table is small and fixed-size); set RESOLVEDESCRIPTIONS: false ' +
-      'to skip it.',
+      'to skip it. Records also carry TYPEDESCRIPTION/REASONDESCRIPTION, the meaning of the numeric TYPE/REASON ' +
+      'codes, unless both RESOLVE flags are off (which returns the raw response). For a date/time range use ' +
+      'search_access_history. A denied read has no card data (card number, facility code, format or bit length): ' +
+      'the NBAPI does not return it here; the NetBox web UI Activity Log shows it.',
     {
       STARTLOGID: z.string().optional().describe('Optional. Begin returning records at this LOGID.'),
       AFTERLOGID: z.string().optional().describe('Optional. Return records strictly after this LOGID.'),
@@ -200,7 +207,7 @@ export function registerEventsTools(server: McpServer, client: NetboxClient, gat
         }
         const details = asRecord(result.data);
         const accesses = asRecord(details.ACCESSES);
-        let records: XmlRecord[] = asRecordList(accesses.ACCESS);
+        let records: XmlRecord[] = asRecordList(accesses.ACCESS).map(withAccessCodeDescriptions);
         if (RESOLVENAMES) {
           records = await enrichWithPersonNames(client, records.map(withStringPersonId));
         }
@@ -248,6 +255,53 @@ export function registerEventsTools(server: McpServer, client: NetboxClient, gat
     async ({ READERKEY, SCANWINDOW, MAXMATCHES, RESOLVEDESCRIPTIONS }): Promise<ToolTextResult> => {
       try {
         const result = await getReaderAccessHistory(client, { READERKEY, SCANWINDOW, MAXMATCHES, RESOLVEDESCRIPTIONS });
+        return { content: [{ type: 'text', text: formatAsJson(result) }] };
+      } catch (err) {
+        return toolErrorResult(err);
+      }
+    }
+  );
+
+  server.tool(
+    'search_access_history',
+    'Returns access (grant/deny) records in a date/time range, optionally for one reader (composite: wraps NBAPI ' +
+      'GetAccessHistory + GetReaders, plus GetPerson with RESOLVENAMES). Times are the controller\'s local time. ' +
+      'The controller ignores date filters, so this finds the start of the range by LOGID and filters client-side; ' +
+      'each match also carries TYPEDESCRIPTION, REASONDESCRIPTION and READERDESCRIPTION. Matches are oldest first. ' +
+      'If complete is false, a cap was reached before the end of the range: repeat the call with the same ' +
+      'arguments plus the returned RESUMEAFTERLOGID to get the rest.',
+    {
+      STARTDTTM: z.string().describe('Required. Start of the range (inclusive): YYYY-MM-DD, optionally with HH:MM or HH:MM:SS.'),
+      ENDDTTM: z
+        .string()
+        .optional()
+        .describe(
+          'Optional. End of the range (inclusive), same formats; a bare date covers that whole day. Defaults to the newest record.'
+        ),
+      READERKEY: z.string().optional().describe('Optional. Only return records for this reader.'),
+      MAXMATCHES: z.number().int().min(1).max(1000).optional().describe('Optional. Maximum matches to return (default 100).'),
+      RESUMEAFTERLOGID: z
+        .string()
+        .regex(/^\d+$/)
+        .optional()
+        .describe('Optional. The RESUMEAFTERLOGID of a previous incomplete result, to continue from there.'),
+      RESOLVENAMES: z
+        .boolean()
+        .optional()
+        .describe("Optional (default false). Add the badge-holder's name fields, one GetPerson call per distinct person."),
+    },
+    READ_ONLY_TOOL,
+    async ({ STARTDTTM, ENDDTTM, ...rest }): Promise<ToolTextResult> => {
+      const start = normalizeDttm(STARTDTTM, 'start');
+      const end = ENDDTTM === undefined ? undefined : normalizeDttm(ENDDTTM, 'end');
+      if (start === undefined || (ENDDTTM !== undefined && end === undefined)) {
+        return clientGuardError('STARTDTTM and ENDDTTM must be valid dates: YYYY-MM-DD, optionally with HH:MM or HH:MM:SS.');
+      }
+      if (end !== undefined && end < start) {
+        return clientGuardError('ENDDTTM must not be before STARTDTTM.');
+      }
+      try {
+        const result = await searchAccessHistory(client, { ...rest, STARTDTTM: start, ENDDTTM: end });
         return { content: [{ type: 'text', text: formatAsJson(result) }] };
       } catch (err) {
         return toolErrorResult(err);

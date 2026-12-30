@@ -110,6 +110,7 @@ const READ_TOOLS = [
   'get_sios',
   'get_sio',
   'get_virtual_credential_request',
+  'search_access_history',
 ];
 
 const NON_DESTRUCTIVE_WRITE_TOOLS = [
@@ -163,6 +164,7 @@ const NON_DESTRUCTIVE_WRITE_TOOLS = [
   'modify_network_node',
   'add_sio',
   'modify_sio',
+  'set_person_photo',
 ];
 
 // The composite write tools need a stateful controller to succeed, so their
@@ -171,6 +173,8 @@ const NON_DESTRUCTIVE_WRITE_TOOLS = [
 // test/dailyUnlockWindowSchedule.test.ts and test/dailyUnlockWindowCancelGet.test.ts
 // against FakeNetbox; here they are only checked for the WRITE: prefix.
 const COMPOSITE_WRITE_TOOLS = [
+  // Needs a real JPEG on disk; asserted in test/personPhoto.test.ts.
+  'set_person_photo',
   'set_portals_state',
   'schedule_unlock_window',
   'cancel_unlock_window',
@@ -199,11 +203,11 @@ const DESTRUCTIVE_TOOLS = [
 ];
 
 describe('R1/C1: registration matrix', () => {
-  it('registers exactly the 51 read tools (the 38 pre-existing + the 12 NBAPI v2 read tools + get_guide) when NETBOX_ENABLE_WRITES is off', () => {
+  it('registers exactly the 52 read tools (the 38 pre-existing + the 12 NBAPI v2 read tools + get_guide + search_access_history) when NETBOX_ENABLE_WRITES is off', () => {
     const server = new FakeServer();
     registerWholeServer(server, { writesEnabled: false, destructiveEnabled: false });
     expect(server.registrations.map((r) => r.name).sort()).toEqual([...READ_TOOLS].sort());
-    expect(server.registrations).toHaveLength(51);
+    expect(server.registrations).toHaveLength(52);
   });
 
   it('with writes off, no tool that can issue a write command is registered', () => {
@@ -221,23 +225,23 @@ describe('R1/C1: registration matrix', () => {
     expect(server.registrations.map((r) => r.name).sort()).toEqual([...READ_TOOLS].sort());
   });
 
-  it('registers the 51 read tools + 47 non-destructive write tools (42 pass-through + 5 composite) when writes are on and destructive is off', () => {
+  it('registers the 52 read tools + 48 non-destructive write tools (42 pass-through + 6 composite) when writes are on and destructive is off', () => {
     const server = new FakeServer();
     registerWholeServer(server, { writesEnabled: true, destructiveEnabled: false });
     const names = server.registrations.map((r) => r.name).sort();
     expect(names).toEqual([...READ_TOOLS, ...NON_DESTRUCTIVE_WRITE_TOOLS].sort());
-    expect(names).toHaveLength(98);
+    expect(names).toHaveLength(100);
     for (const destructive of DESTRUCTIVE_TOOLS) {
       expect(names).not.toContain(destructive);
     }
   });
 
-  it('registers all 113 tools (51 read + 47 write + 15 destructive) when both flags are on', () => {
+  it('registers all 115 tools (52 read + 48 write + 15 destructive) when both flags are on', () => {
     const server = new FakeServer();
     registerWholeServer(server, { writesEnabled: true, destructiveEnabled: true });
     const names = server.registrations.map((r) => r.name).sort();
     expect(names).toEqual([...READ_TOOLS, ...NON_DESTRUCTIVE_WRITE_TOOLS, ...DESTRUCTIVE_TOOLS].sort());
-    expect(names).toHaveLength(113);
+    expect(names).toHaveLength(115);
   });
 });
 

@@ -43,6 +43,35 @@ function textOf(value: unknown): string | undefined {
   return String(value);
 }
 
+const MAX_FAIL_DETAIL_LENGTH = 500;
+
+/** Every piece of text under a parsed value, labelled with its element name. */
+function collectText(value: unknown, label = ''): string[] {
+  if (Array.isArray(value)) return value.flatMap((item) => collectText(item, label));
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value).flatMap(([key, child]) =>
+      key.startsWith('@_') ? [] : collectText(child, key === '#text' || key === 'ERRMSG' ? label : key)
+    );
+  }
+  const content = value === undefined || value === null ? '' : String(value).trim();
+  if (content === '') return [];
+  return [label ? `${label}: ${content}` : content];
+}
+
+/**
+ * The error text of a FAIL response. Normally that is DETAILS/ERRMSG, but some
+ * failures carry it elsewhere (repeated ERRMSG elements, bare text in DETAILS,
+ * another element, or directly under RESPONSE), so fall back to whatever text
+ * the response does hold instead of reporting a failure with no reason.
+ */
+function failDetail(response: Record<string, unknown>): string | undefined {
+  const errmsg = textOf(asRecord(response.DETAILS).ERRMSG)?.trim();
+  if (errmsg) return errmsg;
+  const { CODE: _code, DETAILS: details, ...rest } = response;
+  const found = [...collectText(details), ...collectText(rest)].join('; ');
+  return found === '' ? undefined : found.slice(0, MAX_FAIL_DETAIL_LENGTH);
+}
+
 /**
  * Resolves the outer envelope element of a parsed NBAPI response document.
  *
@@ -89,8 +118,7 @@ export function interpretResponse(parsed: unknown): InterpretedResponse {
   const code = textOf(response.CODE)?.trim().toUpperCase();
 
   if (code === 'FAIL') {
-    const details = asRecord(response.DETAILS);
-    return { kind: 'fail', errmsg: textOf(details.ERRMSG) };
+    return { kind: 'fail', errmsg: failDetail(response) };
   }
   if (code === 'NOT FOUND') {
     return { kind: 'not_found' };
@@ -303,7 +331,7 @@ export class NetboxClient {
       throw new NbapiApiError(interpreted.code);
     }
     if (interpreted.kind === 'fail') {
-      throw new NbapiFailError(interpreted.errmsg);
+      throw new NbapiFailError(interpreted.errmsg, command);
     }
     if (interpreted.kind === 'not_found') {
       return { notFound: true, data: undefined };
