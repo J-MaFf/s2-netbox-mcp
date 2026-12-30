@@ -45,7 +45,7 @@ export interface DatabaseConfig {
   name: string;
   user: string;
   password: string;
-  /** PEM copy of the controller's certificate, which is the only one then accepted. */
+  /** PEM copy of the controller's certificate: accepted as is, or as the issuer of one valid for `host`. */
   tlsCertFile: string | undefined;
   allowInsecureTls: boolean;
 }
