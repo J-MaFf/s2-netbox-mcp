@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-30
+
 ### Added
 - `set_person_photo` uploads or replaces a person's photo from a local JPEG (NBAPI `ModifyPerson`). It checks the file type and size first (80 KB by default, `MAXKB` up to 650), and stores each photo under a name unique to the person, because the controller's default "lastname firstname" name can collide ([#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145)).
 - `modify_person` accepts `PRINTBADGE` to add or withdraw a badge print request ([#145](https://github.com/J-MaFf/s2-netbox-mcp/pull/145)).
@@ -19,7 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- Cleared all 13 `npm audit` advisories (2 critical, 3 high) by updating dependencies, including the `zod` 3 to 4 upgrade. Tool names and parameters are unchanged ([#148](https://github.com/J-MaFf/s2-netbox-mcp/issues/148)).
+- Cleared all 13 `npm audit` advisories (2 critical, 3 high) by updating dependencies, including the `zod` 3 to 4 upgrade. Tool names and parameters are unchanged ([#149](https://github.com/J-MaFf/s2-netbox-mcp/pull/149)).
 
 ### Fixed
 
